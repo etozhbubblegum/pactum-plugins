@@ -1,5 +1,9 @@
 # Changelog
 
+## Documents 1.13.3
+
+- Fix lost and delayed letters in the comment field on long documents: the field is uncontrolled, and the 15 s, focus and realtime refreshes wait while a composer is open and run once when it closes. No review-storage change.
+
 ## Documents 1.13.2
 
 - Support the unified tab registration and panel controller in bb 0.48 while retaining bb 0.46 fallback paths. Keep existing tab IDs, current-surface navigation, instance parameters and host refusal behavior.

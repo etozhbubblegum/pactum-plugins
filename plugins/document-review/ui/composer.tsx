@@ -8,7 +8,7 @@ import { call, explain, refresh } from "./actions.ts";
 import { Icon } from "./icons.tsx";
 import { useCommand } from "../feedback.ts";
 import { BusyOverlay, busyProps, Button, Kbd, Segments } from "./kit.tsx";
-import { type Draft, type DraftTarget, draftKey, draftsOf, dropDraft, getUi, notify, saveDraft, setUi, useUi } from "./store.ts";
+import { type Draft, type DraftTarget, beginComposing, draftKey, draftsOf, dropDraft, endComposing, getUi, notify, saveDraft, setUi, useUi } from "./store.ts";
 import { tr } from "../core/i18n.ts";
 
 export interface ComposerState {
@@ -47,12 +47,18 @@ export function Composer({ state, doc, onClose }: { state: ComposerState; doc: s
     const chrome = chromeOf(scroll);
     element.style.top = `${composerTop(origin, { top: viewport.top + chrome.header, bottom: viewport.bottom - chrome.footer }, origin + state.anchor.top, element.offsetHeight)}px`;
   }, [state.anchor.top]);
+  // While the composer is open the page does not refresh: a re-render of a long page would block typing (see page.tsx).
+  useEffect(() => { beginComposing(); return endComposing; }, []);
   useEffect(() => {
     if (typing.active) {
       const extra = typing.buffer;
       typing.active = false;
       typing.buffer = "";
-      if (extra) setText((current) => current + extra);
+      if (extra) {
+        // The field is uncontrolled: the hand-off goes to the DOM value as well as to the state.
+        if (ref.current) ref.current.value += extra;
+        setText((current) => current + extra);
+      }
     }
     ref.current?.focus({ preventScroll: true });
     const length = ref.current?.value.length ?? 0;
@@ -119,7 +125,7 @@ export function Composer({ state, doc, onClose }: { state: ComposerState; doc: s
       {state.target.quote && state.target.kind !== "document" && <span className="dr-composer__quote">{tr("· “", "· «")}{state.target.quote.slice(0, 80)}{tr("”", "»")}</span>}
     </div>
     <label className="dr-field dr-field--area">
-      <textarea ref={ref} value={text} onChange={(event) => setText(event.target.value)} rows={3} aria-label={tr("Comment text", "Текст замечания")} placeholder={tr("What should the agent do, or what to note…", "Что сделать агенту или что отметить…")} readOnly={command.state.running}
+      <textarea ref={ref} defaultValue={text} onChange={(event) => setText(event.currentTarget.value)} rows={3} aria-label={tr("Comment text", "Текст замечания")} placeholder={tr("What should the agent do, or what to note…", "Что сделать агенту или что отметить…")} readOnly={command.state.running}
         onKeyDown={(event) => {
           if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void command.start(); }
           if (event.key === "Escape") { event.preventDefault(); close(); }

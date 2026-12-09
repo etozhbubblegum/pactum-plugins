@@ -37,7 +37,7 @@ import { chromeOf, keepFocusVisible, onJump, onMountRequest, requestMount, revea
 import { contextKey, parseRoute, type Route, subPathOf } from "./route.ts";
 import { SendButton } from "./send.tsx";
 import { useSidebarHosted } from "./sidebar.tsx";
-import { type DraftTarget, draftsOf, getUi, notify, type Place, placeOf, rawUi, setChosen, useChosen, rememberLast, rememberPlace, rememberRecent, setFullWidth, setUi, useUi } from "./store.ts";
+import { type DraftTarget, draftsOf, getUi, isComposing, notify, type Place, placeOf, rawUi, setChosen, useChosen, rememberLast, rememberPlace, rememberRecent, setFullWidth, setUi, useUi } from "./store.ts";
 import { commentsTab } from "./tabs.ts";
 import { projectionText, selectionRange, sliceCp, trimRange } from "./text.ts";
 import { ContextList, DocsTree } from "./tree.tsx";
@@ -329,11 +329,23 @@ export function DocsPage({ subPath = "", embedded = null }: { subPath?: string; 
   }, [view !== null, pendingView !== null, route.kind]);
 
   // Realtime invalidation from the host watch; a periodic re-check as the fallback (research: watch is experimental).
+  // While a comment is being typed the refresh waits: re-rendering a long page blocks the main thread and costs keystrokes.
+  // A skipped refresh runs once when the composer closes.
+  const refreshSkipped = useRef(false);
+  const refreshUnlessComposing = useCallback(() => {
+    if (isComposing()) { refreshSkipped.current = true; return; }
+    void refresh();
+  }, []);
+  useEffect(() => {
+    if (composer || !refreshSkipped.current) return;
+    refreshSkipped.current = false;
+    void refresh();
+  }, [composer]);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheduleRefresh = useCallback(() => {
     if (refreshTimer.current) clearTimeout(refreshTimer.current);
-    refreshTimer.current = setTimeout(() => void refresh(), 300);
-  }, []);
+    refreshTimer.current = setTimeout(refreshUnlessComposing, 300);
+  }, [refreshUnlessComposing]);
   useRealtime("review.enable.progress", applyEnableProgress);
   useRealtime("review.changed", (payload) => {
     const { hostId, root } = (payload ?? {}) as { hostId?: string; root?: string };
@@ -342,13 +354,13 @@ export function DocsPage({ subPath = "", embedded = null }: { subPath?: string; 
     if (!batch || (hostId === batch.machine.hostId && (!root || root === batch.root || getUi().view?.context.root === root))) scheduleRefresh();
   });
   useEffect(() => {
-    const timer = setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 15_000);
+    const timer = setInterval(() => { if (document.visibilityState === "visible") refreshUnlessComposing(); }, 15_000);
     // Returning to the window refreshes, but not again within 5 s (focus bursts while switching windows; W-06b).
     let focusedAt = 0;
-    const onFocus = () => { if (Date.now() - focusedAt < 5000) return; focusedAt = Date.now(); void refresh(); };
+    const onFocus = () => { if (Date.now() - focusedAt < 5000) return; focusedAt = Date.now(); refreshUnlessComposing(); };
     window.addEventListener("focus", onFocus);
     return () => { clearInterval(timer); window.removeEventListener("focus", onFocus); };
-  }, []);
+  }, [refreshUnlessComposing]);
 
   // The reading position: the first block below the sticky header and its offset from the header's bottom edge
   // (EP-018-T02) — a header that changes height with the width never shifts the restored position.

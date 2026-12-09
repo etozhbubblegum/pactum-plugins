@@ -235,6 +235,12 @@ export function hasOverlay(key: string): boolean {
   return overlays.has(key);
 }
 
+// A composer is open and its field may be mid-keystroke: periodic and realtime refreshes wait (a plain variable, no render).
+let composing = 0;
+export function beginComposing(): void { composing += 1; }
+export function endComposing(): void { composing = Math.max(0, composing - 1); }
+export function isComposing(): boolean { return composing > 0; }
+
 export function setUi(patch: Partial<UiState> | ((current: UiState) => Partial<UiState>)): void {
   const next = { ...(typeof patch === "function" ? patch(state) : patch) };
   for (const key of ["view", "pendingView", "tree"] as const) {
