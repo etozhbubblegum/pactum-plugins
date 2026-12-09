@@ -37,3 +37,11 @@ test("a poll that finds nothing new does not replace the store object", async ()
   assert.equal(sameValue({ a: 1 }, { a: 2 }), false);
   assert.equal(sameValue(null, { a: 1 }), false);
 });
+
+test("the composer is isolated from page paint and sticky blur is off while it is open", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../ui/theme.css", import.meta.url), "utf8");
+  assert.match(css, /\.dr-composer \{[^}]*contain: layout paint style; will-change: transform/);
+  assert.match(css, /\.dr-scroll\[data-composing\] :is\(\.dr-hdr, \.dr-pass, \.dr-ktbar\) \{[^}]*backdrop-filter: none/);
+  assert.match(readFileSync(new URL("../ui/page.tsx", import.meta.url), "utf8"), /data-dr-scroll data-composing=\{composer \? "" : undefined\}/);
+});

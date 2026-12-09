@@ -532,7 +532,11 @@
   .dr-composer {
     position: absolute; z-index: 7; width: min(400px, calc(100% - 16px)); padding: 8px; border: 1px solid var(--border); border-radius: var(--dr-r-md);
     background: var(--popover); box-shadow: var(--shadow-lg); animation: dr-pop var(--dr-dur-3) var(--dr-ease) both;
+    /* Its own layer and paint scope: a keystroke or caret blink repaints the field, not the page with its diagrams. */
+    contain: layout paint style; will-change: transform;
   }
+  /* While a comment is typed the sticky panels do not blur the page beneath them (a blur over large diagrams repaints with them). */
+  .dr-scroll[data-composing] :is(.dr-hdr, .dr-pass, .dr-ktbar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .dr-composer__top { display: flex; align-items: center; gap: 6px; min-width: 0; margin-bottom: 6px; color: var(--muted-foreground); font-size: 12px; white-space: nowrap; }
   .dr-composer__quote { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
   .dr-composer__bot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

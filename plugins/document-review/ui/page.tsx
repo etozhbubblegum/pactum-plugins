@@ -1068,7 +1068,7 @@ export function DocsPage({ subPath = "", embedded = null }: { subPath?: string; 
       <DocsTree />
     </aside>}
     <div ref={mainRef} className="dr-main">
-      <div ref={scrollRef} className="dr-scroll" data-dr-scroll onMouseUp={() => setTimeout(captureSelection, 0)}
+      <div ref={scrollRef} className="dr-scroll" data-dr-scroll data-composing={composer ? "" : undefined} onMouseUp={() => setTimeout(captureSelection, 0)}
         onTouchEnd={() => setTimeout(captureSelection, 350)}
         onFocus={(event) => {
           const target = event.target as Element;
