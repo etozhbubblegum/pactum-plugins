@@ -1,5 +1,9 @@
 # Changelog
 
+## Documents 1.13.4
+
+- Comment field stays responsive on long documents with diagrams: besides the page refresh, every other background reload (the 5 s agent-status poll, the tree and batch reloads on file-watch events, the control refresh after a write) now waits while a composer is open and runs once when it closes. A reload that finds the same tree or batch no longer replaces the store object, so the page and its diagram canvases are not re-rendered for nothing. No review-storage change.
+
 ## Documents 1.13.3
 
 - Fix lost and delayed letters in the comment field on long documents: the field is uncontrolled, and the 15 s, focus and realtime refreshes wait while a composer is open and run once when it closes. No review-storage change.

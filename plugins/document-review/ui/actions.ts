@@ -10,7 +10,7 @@ import { contextKey, type Route, targetOf } from "./route.ts";
 import { forms, lang, tr } from "../core/i18n.ts";
 import { VERB, W, counted, plural } from "./words.ts";
 import { acceptOverlay, conflictPatch, decisionPatch, patchAnnotation, type ReadTarget, readAllOverlay, readOverlay, ruleOverlay, unreadAllOverlay, unreadOverlay } from "./optimistic.ts";
-import { type BatchInfo, type ErrorInfo, getUi, notify, type Overlay, rawUi, readingRoots, setChosen, setOverlay, setUi, type TreeInfo } from "./store.ts";
+import { type BatchInfo, deferWhileComposing, type ErrorInfo, getUi, notify, type Overlay, rawUi, readingRoots, sameValue, setChosen, setOverlay, setUi, type TreeInfo } from "./store.ts";
 
 export type Rpc = PluginRpcClient<typeof rpcContract>;
 type Reply<T> = { ok: true; result?: T; machine?: { hostId: string; name: string }; [key: string]: unknown } | { ok: false; error: ErrorInfo };
@@ -124,6 +124,7 @@ const treeRequests = createLatest();
 export async function loadTree(options: { quick?: boolean } = {}): Promise<void> {
   const { target, ctxKey } = getUi();
   if (!target) return;
+  if (deferWhileComposing(() => void loadTree())) return;
   const roots = readingRoots(ctxKey);
   const token = treeRequests.begin();
   performance.mark("dr:tree:start");
@@ -140,6 +141,7 @@ export async function loadTree(options: { quick?: boolean } = {}): Promise<void>
   if (!result.result?.entries) return;
   const tree = { ...result.result, machine: result.machine, root: result.root };
   for (const move of tree.moves.applied) notify(tr(`Rename detected: ${move.from} → ${move.to}. Comments and read marks moved along`, `Распознано переименование ${move.from} → ${move.to}: замечания и прочитанное перенесены`), { ms: 8000 });
+  if (getUi().treeError === null && sameValue(rawUi().tree, tree)) return;
   setUi({ tree, treeError: null });
   if (options.quick && tree.pending > 0) void loadTree();
 }
@@ -560,9 +562,11 @@ export async function resolveConfigConflict(configSha: string | null): Promise<b
 export async function loadBatch(): Promise<void> {
   const { target, ctxKey, panelThreadId } = getUi();
   if (!target) return;
+  if (deferWhileComposing(() => void loadBatch())) return;
   const reply = await invoke<BatchInfo>("review.batch.status", { target, panelThreadId });
   if (getUi().ctxKey !== ctxKey) return;
   // W-06b: a failure is kept for the «Agent» panel (an error with «Retry» instead of an endless skeleton).
+  if (reply.ok && getUi().batchError === null && sameValue(getUi().batch, reply)) return;
   if (reply.ok) setUi({ batch: reply as unknown as BatchInfo, batchError: null });
   else setUi({ batchError: reply.error });
 }
@@ -841,6 +845,7 @@ async function refreshOnce(force: boolean): Promise<void> {
 
 export function refresh(options: { force?: boolean } = {}): Promise<void> {
   if (options.force) refreshForce = true;
+  if (deferWhileComposing(() => void refresh())) return Promise.resolve();
   if (refreshing) {
     refreshAgain = true;
     return refreshing;

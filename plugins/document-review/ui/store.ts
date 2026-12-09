@@ -238,8 +238,29 @@ export function hasOverlay(key: string): boolean {
 // A composer is open and its field may be mid-keystroke: periodic and realtime refreshes wait (a plain variable, no render).
 let composing = 0;
 export function beginComposing(): void { composing += 1; }
-export function endComposing(): void { composing = Math.max(0, composing - 1); }
+export function endComposing(): void {
+  composing = Math.max(0, composing - 1);
+  if (composing === 0 && deferred.size) { const run = [...deferred]; deferred.clear(); setTimeout(() => { for (const task of run) task(); }, 0); }
+}
 export function isComposing(): boolean { return composing > 0; }
+
+const deferred = new Set<() => void>();
+/**
+ * Background work (polls, file-watch reloads, the control refresh after a write) must not run while a composer is open:
+ * every answer lands in the shared store and re-renders the page with its diagram canvases between two keystrokes.
+ * Returns true when the task was parked; it runs once (the same function is parked once) after the last composer closes.
+ */
+export function deferWhileComposing(task: () => void): boolean {
+  if (composing === 0) return false;
+  deferred.add(task);
+  return true;
+}
+
+/** Equal by value: a poll that finds nothing new must not replace the store object (every subscriber would render). */
+export function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
+}
 
 export function setUi(patch: Partial<UiState> | ((current: UiState) => Partial<UiState>)): void {
   const next = { ...(typeof patch === "function" ? patch(state) : patch) };
